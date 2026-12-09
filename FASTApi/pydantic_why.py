@@ -41,7 +41,7 @@
 # 2. instantiate the pydantic model with the data we want to accept in the function. The pydantic model will validate the data and raise an error if the data is not valid.
 # 3. use the validated data from the pydantic model in the function.
 
-from pydantic import BaseModel,EmailStr, Field
+from pydantic import BaseModel,EmailStr, Field, field_validator, ValidationError, model_validator, computed_field
 from typing import List, Dict, Optional, Annotated
 
 class Patient(BaseModel):
@@ -54,13 +54,41 @@ class Patient(BaseModel):
     allergies: Optional[List[str]] = []
     contacts: Dict[str, str] = {}
 
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, email):
+        if not isinstance(email, str) or "@" not in email:
+            raise ValueError("Invalid email address")
+        if email.split("@")[-1]!= "maq.com":
+            raise ValueError("Email address must be from the @maq.com domain")
+        return email
+
+    @model_validator(mode="after") # mode can be "before" or "after", # "before" means the validation will be done before the model is created, "after" means the validation will be done after the model is created.
+    @classmethod
+    def validate_patient(cls, patient):
+        if patient.age >= 60 and patient.contacts.get("emergency_contact") is None:
+            raise ValueError("Senior patients must have an emergency contact")
+        return patient
+
+    @computed_field
+    @property
+    def bmi(self) -> Optional[float]:
+        if self.weight != None and self.height != None:
+            return self.weight / (self.height / 100) ** 2
+        return None
+
 def inser_data(patient: Patient):
 
     # For now assume  the below print statement is inserting the data in database
     print(f"Inserting data into database: Name: {patient.name}, Age: {patient.age}, Weight: {patient.weight}, Height: {patient.height}, Marital Status: {patient.marital_status}, Allergies: {patient.allergies}, Contacts: {patient.contacts}")
 
-patient_data = {"name":"John Doe", "age":"30",  "height":175.0, "marital_status":True, "allergies":["Peanuts"], "contacts":{"email":"john.doe@example.com", "phone":"123-456-7890"}}  # This will validate the data and raise an error if the data is not valid.
+patient_data = {"name":"John Doe", "email":"john.doe@maq.com", "age":"30","weight":70.0, "height":175.0, "marital_status":True, "allergies":["Peanuts"], "contacts":{ "phone":"123-456-7890"}}  # This will validate the data and raise an error if the data is not valid.
 
 patient1 = Patient(**patient_data)  # This will validate the data and raise an error if the data is not valid.
 
-inser_data(patient1)  # This will insert the data into the database
+inser_data(patient1)
+print(f"Calculated BMI: {patient1.bmi}")  # This will insert the data into the database
+
+# Field level validation is done using the field_validator decorator. The validate_email method is called when the email field is set. The method checks if the email is a valid email address and if it is from the @maq.com domain. If the email is not valid, a ValueError is raised.
+
+# Model level validation is done using the model_validator decorator. The validate_patient method is called when the Patient model is instantiated. The method checks if the age is greater than 0 and if the weight and height are greater than 0. If any of the fields are not valid, a ValueError is raised.

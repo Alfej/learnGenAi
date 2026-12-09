@@ -1,0 +1,13 @@
+[
+    {
+        "id": "P001",
+        "name": "John Doe",
+        "gender": "Male",
+        "city": "New York",
+        "age": 24,
+        "height": 1.8,
+        "weight": 70.0,
+        "BMI": 21.604938271604937,
+        "verdict": "Normal weight"
+    }
+]
